@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Speed Math</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Outfit:wght@200;400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --bg2: #12121c;
+    --fg: #f0ece4;
+    --muted: #6b6880;
+    --accent: #ff6b35;
+    --accent2: #ffba08;
+    --correct: #2ec4b6;
+    --wrong: #e71d36;
+    --card: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.07);
+    --glow: rgba(255,107,53,0.3);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: 'Space Grotesk', sans-serif;
+    min-height: 100vh;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Animated background */
+  .bg-grid {
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,107,53,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,107,53,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    z-index: 0;
+    animation: gridShift 20s linear infinite;
+  }
+
+  @keyframes gridShift {
+    0% { transform: translate(0, 0); }
+    100% { transform: translate(60px, 60px); }
+  }
+
+  .bg-blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  .bg-blob.one {
+    width: 500px; height: 500px;
+    background: rgba(255,107,53,0.08);
+    top: -150px; right: -100px;
+    animation: blobFloat 12s ease-in-out infinite alternate;
+  }
+
+  .bg-blob.two {
+    width: 400px; height: 400px;
+    background: rgba(255,186,8,0.06);
+    bottom: -100px; left: -100px;
+    animation: blobFloat 15s ease-in-out infinite alternate-reverse;
+  }
+
+  .bg-blob.three {
+    width: 300px; height: 300px;
+    background: rgba(46,196,182,0.05);
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    animation: blobPulse 8s ease-in-out infinite;
+  }
+
+  @keyframes blobFloat {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(-40px, 30px) scale(1.15); }
+  }
+
+  @keyframes blobPulse {
+    0%, 100% { opacity: 0.5; transform: translate(-50%, -50%) scale(1); }
+    50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+  }
+
+  /* Floating numbers */
+  .floating-nums {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+  }
+
+  .float-num {
+    position: absolute;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    color: rgba(255,107,53,0.04);
+    animation: floatUp linear infinite;
+    user-select: none;
+  }
+
+  @keyframes floatUp {
+    0% { transform: translateY(110vh) rotate(0deg); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 1; }
+    100% { transform: translateY(-10vh) rotate(360deg); opacity: 0; }
+  }
+
+  /* Main container */
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 700px;
+    margin: 0 auto;
+    padding: 20px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Screen flash overlays */
+  .flash-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.08s;
+  }
+
+  .flash-overlay.correct {
+    background: radial-gradient(circle at center, rgba(46,196,182,0.15), transparent 70%);
+  }
+
+  .flash-overlay.wrong {
+    background: radial-gradient(circle at center, rgba(231,29,54,0.2), transparent 70%);
+  }
+
+  .flash-overlay.show { opacity: 1; }
+
+  /* ===== START SCREEN ===== */
+  .screen { display: none; width: 100%; }
+  .screen.active { display: flex; flex-direction: column; align-items: center; }
+
+  .logo-icon {
+    width: 80px; height: 80px;
+    border-radius: 20px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+    color: #0a0a0f;
+    margin-bottom: 24px;
+    box-shadow: 0 0 40px var(--glow), 0 8px 32px rgba(0,0,0,0.4);
+    animation: logoPulse 3s ease-in-out infinite;
+  }
+
+  @keyframes logoPulse {
+    0%, 100% { box-shadow: 0 0 40px var(--glow), 0 8px 32px rgba(0,0,0,0.4); }
+    50% { box-shadow: 0 0 60px rgba(255,107,53,0.5), 0 8px 32px rgba(0,0,0,0.4); }
+  }
+
+  .title {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: clamp(42px, 8vw, 64px);
+    letter-spacing: -2px;
+    line-height: 1;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--fg) 0%, var(--accent) 50%, var(--accent2) 100%);
+    background-size: 200% 200%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: titleShimmer 4s ease-in-out infinite;
+  }
+
+  @keyframes titleShimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 16px;
+    font-weight: 300;
+    margin-bottom: 40px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* Difficulty selector */
+  .diff-label {
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    margin-bottom: 12px;
+  }
+
+  .diff-options {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 36px;
+  }
+
+  .diff-btn {
+    padding: 10px 24px;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+
+  .diff-btn:hover {
+    border-color: rgba(255,107,53,0.3);
+    color: var(--fg);
+  }
+
+  .diff-btn.selected {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    color: #0a0a0f;
+    font-weight: 700;
+    box-shadow: 0 0 20px var(--glow);
+  }
+
+  /* Mode selector */
+  .mode-options {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 40px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .mode-btn {
+    padding: 8px 18px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+
+  .mode-btn:hover { border-color: rgba(255,186,8,0.3); color: var(--fg); }
+
+  .mode-btn.selected {
+    background: rgba(255,186,8,0.12);
+    border-color: var(--accent2);
+    color: var(--accent2);
+    font-weight: 600;
+  }
+
+  /* Start button */
+  .start-btn {
+    padding: 16px 56px;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #0a0a0f;
+    font-family: 'Outfit', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.3s;
+    box-shadow: 0 4px 24px var(--glow);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .start-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, transparent 30%, rgba(255,255,255,0.2) 50%, transparent 70%);
+    transform: translateX(-100%);
+    transition: transform 0.5s;
+  }
+
+  .start-btn:hover::before { transform: translateX(100%); }
+  .start-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 32px rgba(255,107,53,0.4); }
+  .start-btn:active { transform: translateY(0) scale(0.98); }
+
+  .high-score-display {
+    margin-top: 24px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .high-score-display span {
+    color: var(--accent2);
+    font-weight: 700;
+    font-size: 18px;
+  }
+
+  /* ===== GAME SCREEN ===== */
+  .game-hud {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .hud-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .hud-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--muted);
+  }
+
+  .hud-value {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 28px;
+    line-height: 1;
+  }
+
+  .hud-value.score-val { color: var(--accent2); }
+  .hud-value.time-val { color: var(--fg); }
+  .hud-value.combo-val { color: var(--correct); }
+
+  .hud-value.time-low { color: var(--wrong); animation: timePulse 0.5s ease-in-out infinite; }
+
+  @keyframes timePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  /* Timer bar */
+  .timer-bar-container {
+    width: 100%;
+    height: 4px;
+    background: var(--card);
+    border-radius: 4px;
+    margin-bottom: 40px;
+    overflow: hidden;
+  }
+
+  .timer-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 4px;
+    transition: width 0.1s linear;
+    box-shadow: 0 0 10px var(--glow);
+  }
+
+  .timer-bar.low {
+    background: linear-gradient(90deg, var(--wrong), #ff6b6b);
+    box-shadow: 0 0 10px rgba(231,29,54,0.4);
+  }
+
+  /* Problem display */
+  .problem-container {
+    width: 100%;
+    text-align: center;
+    margin-bottom: 32px;
+    position: relative;
+    min-height: 140px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .problem-text {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: clamp(48px, 10vw, 80px);
+    letter-spacing: -1px;
+    line-height: 1.1;
+    transition: all 0.15s;
+    color: var(--fg);
+  }
+
+  .problem-text .op {
+    color: var(--accent);
+    margin: 0 8px;
+  }
+
+  .problem-text .eq {
+    color: var(--muted);
+    margin: 0 8px;
+  }
+
+  .problem-text .qmark {
+    color: var(--accent2);
+    display: inline-block;
+    animation: qmarkBounce 1s ease-in-out infinite;
+  }
+
+  @keyframes qmarkBounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+
+  .problem-text.correct-anim {
+    color: var(--correct);
+    transform: scale(1.05);
+  }
+
+  .problem-text.wrong-anim {
+    animation: wrongShake 0.4s ease;
+    color: var(--wrong);
+  }
+
+  @keyframes wrongShake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-12px); }
+    40% { transform: translateX(12px); }
+    60% { transform: translateX(-8px); }
+    80% { transform: translateX(8px); }
+  }
+
+  /* Answer input */
+  .answer-area {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    margin-bottom: 32px;
+  }
+
+  .answer-input {
+    width: 260px;
+    padding: 16px 24px;
+    border: 2px solid var(--border);
+    border-radius: 16px;
+    background: rgba(255,255,255,0.03);
+    color: var(--fg);
+    font-family: 'Outfit', sans-serif;
+    font-size: 36px;
+    font-weight: 700;
+    text-align: center;
+    outline: none;
+    transition: all 0.25s;
+    caret-color: var(--accent);
+  }
+
+  .answer-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 24px var(--glow);
+    background: rgba(255,255,255,0.05);
+  }
+
+  .answer-input.input-correct {
+    border-color: var(--correct);
+    box-shadow: 0 0 24px rgba(46,196,182,0.3);
+  }
+
+  .answer-input.input-wrong {
+    border-color: var(--wrong);
+    box-shadow: 0 0 24px rgba(231,29,54,0.3);
+    animation: wrongShake 0.4s ease;
+  }
+
+  /* Feedback popup */
+  .feedback {
+    position: absolute;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 24px;
+    pointer-events: none;
+    z-index: 50;
+    animation: feedbackRise 0.8s ease-out forwards;
+  }
+
+  .feedback.positive { color: var(--correct); }
+  .feedback.negative { color: var(--wrong); }
+  .feedback.bonus { color: var(--accent2); font-size: 28px; }
+
+  @keyframes feedbackRise {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-80px) scale(0.8); }
+  }
+
+  /* Score popup */
+  .score-popup {
+    position: absolute;
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 20px;
+    pointer-events: none;
+    z-index: 50;
+    animation: scorePop 0.6s ease-out forwards;
+  }
+
+  @keyframes scorePop {
+    0% { opacity: 1; transform: translateY(0) scale(0.5); }
+    50% { transform: translateY(-30px) scale(1.2); }
+    100% { opacity: 0; transform: translateY(-60px) scale(0.8); }
+  }
+
+  /* Combo fire */
+  .combo-fire {
+    position: absolute;
+    top: -40px;
+    font-size: 14px;
+    color: var(--accent2);
+    font-weight: 700;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .combo-fire.show { opacity: 1; animation: fireGlow 0.5s ease-in-out infinite alternate; }
+
+  @keyframes fireGlow {
+    0% { text-shadow: 0 0 8px rgba(255,186,8,0.4); }
+    100% { text-shadow: 0 0 20px rgba(255,186,8,0.8); }
+  }
+
+  /* Stats row */
+  .game-stats {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 32px;
+    margin-bottom: 20px;
+  }
+
+  .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .stat-item i { font-size: 11px; }
+  .stat-item .stat-val { color: var(--fg); font-weight: 600; }
+
+  /* Quit button */
+  .quit-btn {
+    padding: 8px 20px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .quit-btn:hover { border-color: var(--wrong); color: var(--wrong); }
+
+  /* ===== END SCREEN ===== */
+  .end-card {
+    width: 100%;
+    max-width: 460px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 40px;
+    text-align: center;
+    backdrop-filter: blur(20px);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .end-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2), var(--correct));
+  }
+
+  .end-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 4px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .end-score {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 72px;
+    line-height: 1;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 4px;
+  }
+
+  .end-new-best {
+    display: none;
+    color: var(--accent2);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    animation: newBestPulse 1s ease-in-out infinite;
+  }
+
+  .end-new-best.show { display: block; }
+
+  @keyframes newBestPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .end-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 32px;
+  }
+
+  .end-stat {
+    padding: 16px 8px;
+    background: rgba(255,255,255,0.02);
+    border-radius: 12px;
+    border: 1px solid var(--border);
+  }
+
+  .end-stat-val {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 700;
+    font-size: 24px;
+    color: var(--fg);
+    margin-bottom: 2px;
+  }
+
+  .end-stat-label {
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .end-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .retry-btn {
+    padding: 14px 40px;
+    border: none;
+    border-radius: 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #0a0a0f;
+    font-family: 'Outfit', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s;
+    box-shadow: 0 4px 20px var(--glow);
+  }
+
+  .retry-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(255,107,53,0.4); }
+
+  .menu-btn {
+    padding: 14px 28px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: transparent;
+    color: var(--muted);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .menu-btn:hover { border-color: var(--fg); color: var(--fg); }
+
+  /* Particles on correct answer */
+  .particle {
+    position: fixed;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 60;
+  }
+
+  /* Key hints */
+  .key-hint {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--muted);
+    font-size: 12px;
+    letter-spacing: 1px;
+    z-index: 1;
+    opacity: 0.5;
+  }
+
+  .key-hint kbd {
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--card);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    margin: 0 2px;
+  }
+
+  /* Responsive */
+  @media (max-width: 500px) {
+    .container { padding: 16px; }
+    .diff-options, .mode-options { gap: 6px; }
+    .diff-btn { padding: 8px 16px; font-size: 12px; }
+    .mode-btn { padding: 6px 12px; font-size: 11px; }
+    .end-card { padding: 28px 20px; }
+    .end-stats { gap: 8px; }
+    .end-stat-val { font-size: 20px; }
+    .answer-input { width: 200px; font-size: 28px; }
+    .game-stats { gap: 16px; }
+    .key-hint { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- Background layers -->
+<div class="bg-grid"></div>
+<div class="bg-blob one"></div>
+<div class="bg-blob two"></div>
+<div class="bg-blob three"></div>
+<div class="floating-nums" id="floatingNums"></div>
+
+<!-- Flash overlays -->
+<div class="flash-overlay correct" id="flashCorrect"></div>
+<div class="flash-overlay wrong" id="flashWrong"></div>
+
+<div class="container">
+
+  <!-- START SCREEN -->
+  <section class="screen active" id="startScreen" aria-label="Start screen">
+    <div class="logo-icon"><i class="fas fa-bolt"></i></div>
+    <h1 class="title">SPEED MATH</h1>
+    <p class="subtitle">Think fast. Solve faster.</p>
+
+    <p class="diff-label">Difficulty</p>
+    <div class="diff-options" role="radiogroup" aria-label="Difficulty selection">
+      <button class="diff-btn" data-diff="easy" role="radio" aria-checked="false">Easy</button>
+      <button class="diff-btn selected" data-diff="medium" role="radio" aria-checked="true">Medium</button>
+      <button class="diff-btn" data-diff="hard" role="radio" aria-checked="false">Hard</button>
+      <button class="diff-btn" data-diff="insane" role="radio" aria-checked="false">Insane</button>
+    </div>
+
+    <p class="diff-label">Operations</p>
+    <div class="mode-options" role="group" aria-label="Operation selection">
+      <button class="mode-btn selected" data-op="+" aria-pressed="true">+ Add</button>
+      <button class="mode-btn selected" data-op="-" aria-pressed="true">- Sub</button>
+      <button class="mode-btn selected" data-op="*" aria-pressed="true">x Mul</button>
+      <button class="mode-btn" data-op="/" aria-pressed="false">/ Div</button>
+      <button class="mode-btn" data-op="mix" aria-pressed="false">Mix</button>
+    </div>
+
+    <button class="start-btn" id="startBtn" aria-label="Start game">START</button>
+
+    <p class="high-score-display">Best: <span id="highScoreStart">0</span></p>
+  </section>
+
+  <!-- GAME SCREEN -->
+  <section class="screen" id="gameScreen" aria-label="Game screen">
+    <div class="game-hud">
+      <div class="hud-item">
+        <span class="hud-label">Score</span>
+        <span class="hud-value score-val" id="hudScore">0</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Time</span>
+        <span class="hud-value time-val" id="hudTime">60</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Combo</span>
+        <span class="hud-value combo-val" id="hudCombo">0x</span>
+      </div>
+    </div>
+
+    <div class="timer-bar-container">
+      <div class="timer-bar" id="timerBar" style="width:100%"></div>
+    </div>
+
+    <div class="problem-container" id="problemContainer">
+      <div class="combo-fire" id="comboFire">On Fire</div>
+      <div class="problem-text" id="problemText"></div>
+    </div>
+
+    <div class="answer-area">
+      <input type="text" inputmode="numeric" class="answer-input" id="answerInput"
+             placeholder="?" autocomplete="off" aria-label="Your answer">
+    </div>
+
+    <div class="game-stats">
+      <div class="stat-item">
+        <i class="fas fa-check" style="color:var(--correct)"></i>
+        <span class="stat-val" id="statCorrect">0</span>
+      </div>
+      <div class="stat-item">
+        <i class="fas fa-xmark" style="color:var(--wrong)"></i>
+        <span class="stat-val" id="statWrong">0</span>
+      </div>
+      <div class="stat-item">
+        <i class="fas fa-gauge-high" style="color:var(--accent)"></i>
+        <span class="stat-val" id="statAvg">0.0s</span>
+      </div>
+    </div>
+
+    <button class="quit-btn" id="quitBtn">Quit</button>
+  </section>
+
+  <!-- END SCREEN -->
+  <section class="screen" id="endScreen" aria-label="Results screen">
+    <div class="end-card">
+      <p class="end-label">Final Score</p>
+      <p class="end-score" id="endScore">0</p>
+      <p class="end-new-best" id="endNewBest">New Personal Best</p>
+
+      <div class="end-stats">
+        <div class="end-stat">
+          <p class="end-stat-val" id="endCorrect">0</p>
+          <p class="end-stat-label">Correct</p>
+        </div>
+        <div class="end-stat">
+          <p class="end-stat-val" id="endWrong">0</p>
+          <p class="end-stat-label">Wrong</p>
+        </div>
+        <div class="end-stat">
+          <p class="end-stat-val" id="endAvg">0.0s</p>
+          <p class="end-stat-label">Avg Time</p>
+        </div>
+      </div>
+
+      <div class="end-buttons">
+        <button class="retry-btn" id="retryBtn">Play Again</button>
+        <button class="menu-btn" id="menuBtn">Menu</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<div class="key-hint" id="keyHint">Type your answer and press <kbd>Enter</kbd></div>
+
+<script>
+  /* ===== Floating background numbers ===== */
+  (function initFloatingNums() {
+    const container = document.getElementById('floatingNums');
+    const symbols = '0123456789+-x/=';
+    for (let i = 0; i < 20; i++) {
+      const el = document.createElement('span');
+      el.className = 'float-num';
+      el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+      el.style.left = Math.random() * 100 + '%';
+      el.style.fontSize = (24 + Math.random() * 60) + 'px';
+      el.style.animationDuration = (15 + Math.random() * 25) + 's';
+      el.style.animationDelay = -(Math.random() * 30) + 's';
+      container.appendChild(el);
+    }
+  })();
+
+  /* ===== Game State ===== */
+  const GAME_DURATION = 60;
+  let difficulty = 'medium';
+  let selectedOps = ['+', '-', '*'];
+  let score = 0;
+  let combo = 0;
+  let maxCombo = 0;
+  let correctCount = 0;
+  let wrongCount = 0;
+  let timeLeft = GAME_DURATION;
+  let timerInterval = null;
+  let currentAnswer = 0;
+  let problemStartTime = 0;
+  let totalResponseTime = 0;
+  let highScore = parseInt(localStorage.getItem('speedMathHigh') || '0');
+  let gameActive = false;
+
+  /* ===== DOM References ===== */
+  const startScreen = document.getElementById('startScreen');
+  const gameScreen = document.getElementById('gameScreen');
+  const endScreen = document.getElementById('endScreen');
+  const startBtn = document.getElementById('startBtn');
+  const quitBtn = document.getElementById('quitBtn');
+  const retryBtn = document.getElementById('retryBtn');
+  const menuBtn = document.getElementById('menuBtn');
+  const answerInput = document.getElementById('answerInput');
+  const problemText = document.getElementById('problemText');
+  const problemContainer = document.getElementById('problemContainer');
+  const hudScore = document.getElementById('hudScore');
+  const hudTime = document.getElementById('hudTime');
+  const hudCombo = document.getElementById('hudCombo');
+  const timerBar = document.getElementById('timerBar');
+  const comboFire = document.getElementById('comboFire');
+  const statCorrect = document.getElementById('statCorrect');
+  const statWrong = document.getElementById('statWrong');
+  const statAvg = document.getElementById('statAvg');
+  const flashCorrect = document.getElementById('flashCorrect');
+  const flashWrong = document.getElementById('flashWrong');
+  const keyHint = document.getElementById('keyHint');
+  const highScoreStart = document.getElementById('highScoreStart');
+
+  highScoreStart.textContent = highScore;
+
+  /* ===== Difficulty & Mode Selection ===== */
+  document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.diff-btn').forEach(b => {
+        b.classList.remove('selected');
+        b.setAttribute('aria-checked', 'false');
+      });
+      btn.classList.add('selected');
+      btn.setAttribute('aria-checked', 'true');
+      difficulty = btn.dataset.diff;
+    });
+  });
+
+  document.querySelectorAll('.mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const op = btn.dataset.op;
+      if (op === 'mix') {
+        /* Toggle mix: select all or deselect all */
+        const allSelected = document.querySelectorAll('.mode-btn:not([data-op="mix"]).selected').length === 4;
+        document.querySelectorAll('.mode-btn:not([data-op="mix"])').forEach(b => {
+          b.classList.toggle('selected', !allSelected);
+          b.setAttribute('aria-pressed', !allSelected ? 'true' : 'false');
+        });
+        btn.classList.toggle('selected', !allSelected);
+      } else {
+        btn.classList.toggle('selected');
+        btn.setAttribute('aria-pressed', btn.classList.contains('selected') ? 'true' : 'false');
+      }
+      /* Update mix button state */
+      const mixBtn = document.querySelector('.mode-btn[data-op="mix"]');
+      const count = document.querySelectorAll('.mode-btn:not([data-op="mix"]).selected').length;
+      mixBtn.classList.toggle('selected', count === 4);
+
+      selectedOps = Array.from(document.querySelectorAll('.mode-btn.selected'))
+        .map(b => b.dataset.op)
+        .filter(o => o !== 'mix');
+      if (selectedOps.length === 0) {
+        btn.classList.add('selected');
+        btn.setAttribute('aria-pressed', 'true');
+        selectedOps = [op];
+      }
+    });
+  });
+
+  /* ===== Screen Switching ===== */
+  function showScreen(screen) {
+    [startScreen, gameScreen, endScreen].forEach(s => s.classList.remove('active'));
+    screen.classList.add('active');
+    keyHint.style.display = screen === gameScreen ? '' : 'none';
+  }
+
+  /* ===== Problem Generation ===== */
+  function generateProblem() {
+    const op = selectedOps[Math.floor(Math.random() * selectedOps.length)];
+    let a, b, answer;
+    const ranges = {
+      easy:   { add: [1,20],  mul: [1,10], divRange: [1,10] },
+      medium: { add: [10,99], mul: [2,15], divRange: [2,12] },
+      hard:   { add: [25,199], mul: [5,25], divRange: [3,20] },
+      insane: { add: [50,999], mul: [10,50], divRange: [5,30] }
+    };
+    const r = ranges[difficulty];
+
+    switch (op) {
+      case '+':
+        a = randInt(r.add[0], r.add[1]);
+        b = randInt(r.add[0], r.add[1]);
+        answer = a + b;
+        break;
+      case '-':
+        a = randInt(r.add[0], r.add[1]);
+        b = randInt(r.add[0], Math.min(a, r.add[1]));
+        answer = a - b;
+        break;
+      case '*':
+        a = randInt(r.mul[0], r.mul[1]);
+        b = randInt(r.mul[0], r.mul[1]);
+        answer = a * b;
+        break;
+      case '/':
+        b = randInt(r.divRange[0], r.divRange[1]);
+        answer = randInt(r.divRange[0], r.divRange[1]);
+        a = b * answer;
+        break;
+      default:
+        a = 1; b = 1; answer = 2;
+    }
+
+    const opSymbol = op === '*' ? 'x' : op === '/' ? '/' : op;
+    currentAnswer = answer;
+    problemText.innerHTML = `${a} <span class="op">${opSymbol}</span> ${b} <span class="eq">=</span> <span class="qmark">?</span>`;
+    problemText.className = 'problem-text';
+    answerInput.value = '';
+    answerInput.className = 'answer-input';
+    answerInput.focus();
+    problemStartTime = performance.now();
+  }
+
+  function randInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+  }
+
+  /* ===== Answer Checking ===== */
+  function checkAnswer() {
+    if (!gameActive) return;
+    const userAnswer = answerInput.value.trim();
+    if (userAnswer === '') return;
+
+    const responseTime = (performance.now() - problemStartTime) / 1000;
+    const isCorrect = parseInt(userAnswer) === currentAnswer;
+
+    if (isCorrect) {
+      handleCorrect(responseTime);
+    } else {
+      handleWrong();
+    }
+  }
+
+  function handleCorrect(responseTime) {
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    correctCount++;
+    totalResponseTime += responseTime;
+
+    /* Score: base + combo bonus + speed bonus */
+    let points = 10;
+    if (combo >= 3) points += combo * 2;
+    if (responseTime < 2) points += 5;
+    else if (responseTime < 1) points += 10;
+    score += points;
+
+    /* Visual feedback */
+    problemText.className = 'problem-text correct-anim';
+    answerInput.className = 'answer-input input-correct';
+    flashScreen('correct');
+    spawnFeedback('+' + points, 'positive');
+    if (combo >= 5 && combo % 5 === 0) spawnFeedback(combo + 'x Combo!', 'bonus');
+    spawnParticles(true);
+
+    updateHUD();
+    setTimeout(generateProblem, 120);
+  }
+
+  function handleWrong() {
+    combo = 0;
+    wrongCount++;
+
+    problemText.className = 'problem-text wrong-anim';
+    answerInput.className = 'answer-input input-wrong';
+    flashScreen('wrong');
+    spawnFeedback(currentAnswer, 'negative');
+    spawnParticles(false);
+
+    updateHUD();
+    setTimeout(generateProblem, 400);
+  }
+
+  /* ===== Visual Effects ===== */
+  function flashScreen(type) {
+    const el = type === 'correct' ? flashCorrect : flashWrong;
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 150);
+  }
+
+  function spawnFeedback(text, cls) {
+    const el = document.createElement('div');
+    el.className = 'feedback ' + cls;
+    el.textContent = text;
+    const rect = problemContainer.getBoundingClientRect();
+    el.style.left = (rect.left + rect.width / 2 - 40) + 'px';
+    el.style.top = (rect.top + rect.height / 2) + 'px';
+    el.style.position = 'fixed';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 800);
+  }
+
+  function spawnParticles(isCorrect) {
+    const colors = isCorrect
+      ? ['#2ec4b6', '#ffba08', '#ff6b35', '#cbf3f0']
+      : ['#e71d36', '#ff6b6b', '#ff9999'];
+    const rect = problemContainer.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const count = isCorrect ? 12 : 6;
+
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('div');
+      p.className = 'particle';
+      p.style.background = colors[Math.floor(Math.random() * colors.length)];
+      p.style.left = cx + 'px';
+      p.style.top = cy + 'px';
+      p.style.width = (3 + Math.random() * 5) + 'px';
+      p.style.height = p.style.width;
+      document.body.appendChild(p);
+
+      const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+      const dist = 60 + Math.random() * 80;
+      const dx = Math.cos(angle) * dist;
+      const dy = Math.sin(angle) * dist;
+
+      p.animate([
+        { transform: 'translate(0,0) scale(1)', opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0)`, opacity: 0 }
+      ], { duration: 500 + Math.random() * 300, easing: 'ease-out', fill: 'forwards' });
+
+      setTimeout(() => p.remove(), 900);
+    }
+  }
+
+  /* ===== HUD Updates ===== */
+  function updateHUD() {
+    hudScore.textContent = score;
+    hudCombo.textContent = combo + 'x';
+    statCorrect.textContent = correctCount;
+    statWrong.textContent = wrongCount;
+
+    const avg = correctCount > 0 ? (totalResponseTime / correctCount) : 0;
+    statAvg.textContent = avg.toFixed(1) + 's';
+
+    comboFire.classList.toggle('show', combo >= 5);
+  }
+
+  /* ===== Timer ===== */
+  function startTimer() {
+    timeLeft = GAME_DURATION;
+    hudTime.textContent = timeLeft;
+    hudTime.classList.remove('time-low');
+    timerBar.style.width = '100%';
+    timerBar.classList.remove('low');
+
+    const startMs = Date.now();
+    const totalMs = GAME_DURATION * 1000;
+
+    timerInterval = setInterval(() => {
+      const elapsed = Date.now() - startMs;
+      timeLeft = Math.max(0, GAME_DURATION - elapsed / 1000);
+      const pct = Math.max(0, 1 - elapsed / totalMs) * 100;
+
+      hudTime.textContent = Math.ceil(timeLeft);
+      timerBar.style.width = pct + '%';
+
+      if (timeLeft <= 10) {
+        hudTime.classList.add('time-low');
+        timerBar.classList.add('low');
+      }
+
+      if (timeLeft <= 0) {
+        endGame();
+      }
+    }, 50);
+  }
+
+  /* ===== Game Flow ===== */
+  function startGame() {
+    score = 0;
+    combo = 0;
+    maxCombo = 0;
+    correctCount = 0;
+    wrongCount = 0;
+    totalResponseTime = 0;
+    gameActive = true;
+
+    showScreen(gameScreen);
+    updateHUD();
+    generateProblem();
+    startTimer();
+  }
+
+  function endGame() {
+    gameActive = false;
+    clearInterval(timerInterval);
+
+    /* Check high score */
+    const isNewBest = score > highScore;
+    if (isNewBest) {
+      highScore = score;
+      localStorage.setItem('speedMathHigh', highScore);
+      highScoreStart.textContent = highScore;
+    }
+
+    /* Populate end screen */
+    document.getElementById('endScore').textContent = score;
+    document.getElementById('endCorrect').textContent = correctCount;
+    document.getElementById('endWrong').textContent = wrongCount;
+    const avg = correctCount > 0 ? (totalResponseTime / correctCount) : 0;
+    document.getElementById('endAvg').textContent = avg.toFixed(1) + 's';
+    document.getElementById('endNewBest').classList.toggle('show', isNewBest);
+
+    showScreen(endScreen);
+  }
+
+  /* ===== Event Listeners ===== */
+  startBtn.addEventListener('click', startGame);
+  quitBtn.addEventListener('click', () => { gameActive = false; clearInterval(timerInterval); showScreen(startScreen); });
+  retryBtn.addEventListener('click', startGame);
+  menuBtn.addEventListener('click', () => showScreen(startScreen));
+
+  answerInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      checkAnswer();
+    }
+  });
+
+  /* Only allow numeric input + negative sign */
+  answerInput.addEventListener('input', () => {
+    answerInput.value = answerInput.value.replace(/[^0-9\-]/g, '');
+  });
+
+  /* Prevent pasting non-numeric */
+  answerInput.addEventListener('paste', (e) => {
+    e.preventDefault();
+    const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/[^0-9\-]/g, '');
+    document.execCommand('insertText', false, pasted);
+  });
+
+  /* Focus input when clicking game screen area */
+  gameScreen.addEventListener('click', (e) => {
+    if (!e.target.closest('button')) answerInput.focus();
+  });
+
+  /* Keyboard shortcut: Escape to quit */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && gameActive) {
+      gameActive = false;
+      clearInterval(timerInterval);
+      showScreen(startScreen);
+    }
+  });
+</script>
+
+</body>
+</html>
